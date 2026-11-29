@@ -107,6 +107,10 @@ int main() {
 
     // 闭式逆
     const Eigen::Matrix4d Ti = arm::fast_inverse(T);
+    
+    // 两连杆正运动学：和上面 dh()*dh() 是同一个东西
+    const Eigen::Matrix4d T2 = arm::fk2link(0.3, 0.7, 1.0, 1.0);
+    std::printf("两连杆 = (%f, %f, %f)\n", T2(0,3), T2(1,3), T2(2,3));
 }
 ```
 
@@ -115,6 +119,7 @@ int main() {
 ```text
 u = 10.000000
 末端 = (1.495639, 1.136991, 0.000000)
+两连杆 = (1.495639, 1.136991, 0.000000)
 ```
 
 ### 不用 CMake、直接用 g++ 编
@@ -193,6 +198,10 @@ Eigen::Matrix4d dh(double theta, double d, double a, double alpha);
 
 // 齐次变换闭式逆：T = [R p; 0 1]  ->  T^-1 = [R^T, -R^T*p; 0 1]
 Eigen::Matrix4d fast_inverse(const Eigen::Matrix4d& T);
+
+// 两连杆平面臂正运动学：返回末端 4x4 齐次变换
+// 等价于 dh(theta1, 0, L1, 0) * dh(theta2, 0, L2, 0)
+Eigen::Matrix4d fk2link(double theta1, double theta2, double L1, double L2);
 }
 ```
 
