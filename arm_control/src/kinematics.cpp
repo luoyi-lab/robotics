@@ -25,5 +25,17 @@ Eigen::Matrix4d fast_inverse(const Eigen::Matrix4d& T) {
 Eigen::Matrix4d fk2link(double theta1, double theta2, double L1, double L2) {
     return dh(theta1, 0.0, L1, 0.0) * dh(theta2, 0.0, L2, 0.0);
 }
+Eigen::Matrix2d jacobian2link(double theta1, double theta2, double L1, double L2) {
+    const double s1  = std::sin(theta1);
+    const double c1  = std::cos(theta1);
+    const double s12 = std::sin(theta1 + theta2);
+    const double c12 = std::cos(theta1 + theta2);
 
+    Eigen::Matrix2d J;
+    J(0, 0) = -L1 * s1 - L2 * s12;
+    J(0, 1) = -L2 * s12;
+    J(1, 0) =  L1 * c1 + L2 * c12;
+    J(1, 1) =  L2 * c12;
+    return J;
+}
 } // namespace arm

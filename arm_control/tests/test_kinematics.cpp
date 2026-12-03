@@ -18,6 +18,28 @@ static void EXPECT_TRUE(bool c, const char* what) {
     if (!c) { std::printf("[FAIL] %-42s\n", what); ++g_fail; }
     else    { std::printf("[ ok ] %-42s\n", what); }
 }
+// 数值雅可比：中心差分。和解析解是完全独立的实现，用来对账。
+static Eigen::Matrix2d numeric_jacobian(double t1, double t2,
+                                        double L1, double L2, double h) {
+    Eigen::Matrix2d Jn;
+    double q[2] = {t1, t2};
+
+    for (int j = 0; j < 2; ++j) {
+        const double save = q[j];
+
+        q[j] = save + h;
+        const Eigen::Matrix4d Tp = arm::fk2link(q[0], q[1], L1, L2);
+        const Eigen::Vector2d xp(Tp(0, 3), Tp(1, 3));
+
+        q[j] = save - h;
+        const Eigen::Matrix4d Tm = arm::fk2link(q[0], q[1], L1, L2);
+        const Eigen::Vector2d xm(Tm(0, 3), Tm(1, 3));
+
+        q[j] = save;                                  // ← 恢复，别忘了
+        Jn.col(j) = (xp - xm) / (2.0 * h);            // ← 一次写一整列
+    }
+    return Jn;
+}
 
 int main() {
     std::printf("--- kinematics ---\n");
@@ -119,6 +141,86 @@ int main() {
         const Eigen::Matrix4d A = arm::fk2link(0.3, 0.7, 1.0, 1.0);
         const Eigen::Matrix4d B = arm::dh(0.3, 0.0, 1.0, 0.0) * arm::dh(0.7, 0.0, 1.0, 0.0);
         EXPECT_NEAR((A - B).norm(), 0.0, 1e-15, "13 fk2link == dh1*dh2");
+    }
+
+    // 14) 雅可比解析解：三组参考值（我这边已实测）
+    {
+    Eigen::Matrix2d J = arm::jacobian2link(0.3, 0.7, 1.0, 1.0);
+    EXPECT_NEAR(J(0, 0), -1.136991, 1e-6, "14a J00 (0.3,0.7,1,1)");
+    EXPECT_NEAR(J(0, 1), -0.841471, 1e-6, "14b J01");
+    EXPECT_NEAR(J(1, 0),  1.495639, 1e-6, "14c J10");
+    EXPECT_NEAR(J(1, 1),  0.540302, 1e-6, "14d J11");
+    }
+    {
+    Eigen::Matrix2d J = arm::jacobian2link(0.0, 0.0, 1.0, 1.0);
+    EXPECT_NEAR(J(0, 0),  0.0, 1e-12, "14e 伸直 J00 = 0");
+    EXPECT_NEAR(J(0, 1),  0.0, 1e-12, "14f 伸直 J01 = 0");
+    EXPECT_NEAR(J(1, 0),  2.0, 1e-12, "14g 伸直 J10 = L1+L2");
+    EXPECT_NEAR(J(1, 1),  1.0, 1e-12, "14h 伸直 J11 = L2");
+    }
+    {
+    Eigen::Matrix2d J = arm::jacobian2link(1.2, -0.5, 2.0, 0.5);
+    EXPECT_NEAR(J(0, 0), -2.186187, 1e-6, "14i J00 (1.2,-0.5,2,0.5)");
+    EXPECT_NEAR(J(0, 1), -0.322109, 1e-6, "14j J01");
+    EXPECT_NEAR(J(1, 0),  1.107137, 1e-6, "14k J10");
+    EXPECT_NEAR(J(1, 1),  0.382421, 1e-6, "14l J11");
+    }
+
+    // 15) 解析解 vs 数值差分（第一组参数）
+    {
+    const double h = 1e-6;
+    const Eigen::Matrix2d Ja = arm::jacobian2link(0.3, 0.7, 1.0, 1.0);
+    const Eigen::Matrix2d Jn = numeric_jacobian(0.3, 0.7, 1.0, 1.0, h);
+    std::printf("     解析 = [[%.9f, %.9f], [%.9f, %.9f]]\n", Ja(0,0), Ja(0,1), Ja(1,0), Ja(1,1));
+    std::printf("     数值 = [[%.9f, %.9f], [%.9f, %.9f]]\n", Jn(0,0), Jn(0,1), Jn(1,0), Jn(1,1));
+    EXPECT_NEAR((Ja - Jn).norm(), 0.0, 1e-9, "15 解析 == 数值差分 (0.3,0.7,1,1)");
+    }
+    // 16) 第二组参数（L1=2，误差会大一倍，所以容差还是 1e-9）
+    {
+    const double h = 1e-6;
+    const Eigen::Matrix2d Ja = arm::jacobian2link(1.2, -0.5, 2.0, 0.5);
+    const Eigen::Matrix2d Jn = numeric_jacobian(1.2, -0.5, 2.0, 0.5, h);
+    std::printf("     解析 = [[%.9f, %.9f], [%.9f, %.9f]]\n", Ja(0,0), Ja(0,1), Ja(1,0), Ja(1,1));
+    std::printf("     数值 = [[%.9f, %.9f], [%.9f, %.9f]]\n", Jn(0,0), Jn(0,1), Jn(1,0), Jn(1,1));
+    EXPECT_NEAR((Ja - Jn).norm(), 0.0, 1e-9, "16 第二组参数也对上");
+    }
+    // 17) h 不是越小越好 —— 打一张误差表，看 U 形
+    {
+    const Eigen::Matrix2d Ja = arm::jacobian2link(0.3, 0.7, 1.0, 1.0);
+    std::printf("        h      |  |J_数值 - J_解析|_F\n");
+    std::printf("     ----------+---------------------\n");
+    for (double h : {1e-3, 1e-4, 1e-5, 1e-6, 1e-8, 1e-10, 1e-12}) {
+        const Eigen::Matrix2d Jn = numeric_jacobian(0.3, 0.7, 1.0, 1.0, h);
+        std::printf("      %8.1e |  %.4e\n", h, (Ja - Jn).norm());
+    }
+    const Eigen::Matrix2d J_ok    = numeric_jacobian(0.3, 0.7, 1.0, 1.0, 1e-6);
+    const Eigen::Matrix2d J_small = numeric_jacobian(0.3, 0.7, 1.0, 1.0, 1e-12);
+    EXPECT_TRUE((Ja - J_small).norm() > (Ja - J_ok).norm() * 100.0,
+                "17 h=1e-12 比 h=1e-6 差 100 倍以上");
+    }
+
+    // 18) Eigen 两件套：block 取子块 + Map 映射裸数组
+    {
+    const Eigen::Matrix4d T = arm::fk2link(0.3, 0.7, 1.0, 1.0);
+
+    // ① block<行,列>(起始行, 起始列) —— 模板参数用尖括号
+    const Eigen::Matrix2d R = T.block<2, 2>(0, 0);
+    EXPECT_NEAR(R(0, 0), std::cos(1.0), 1e-12, "18a block 左上 2x2 = 旋转 R00");
+    EXPECT_NEAR(R(0, 1), -std::sin(1.0), 1e-12, "18b block R01");
+    }
+    {
+    // ② Map：把裸数组当成矩阵来用（不拷贝，直接指向）
+    double raw[4] = {1.0, 2.0, 3.0, 4.0};
+    Eigen::Map<Eigen::Matrix2d> M(raw);
+
+    EXPECT_NEAR(M(0, 0), 1.0, 0.0, "18c M00 = raw[0]");
+    EXPECT_NEAR(M(1, 0), 2.0, 0.0, "18d M10 = raw[1]  ← 列主序！不是 M01");
+    EXPECT_NEAR(M(0, 1), 3.0, 0.0, "18e M01 = raw[2]");
+    EXPECT_NEAR(M(1, 1), 4.0, 0.0, "18f M11 = raw[3]");
+
+    // ③ 改 Map 就是改原数组（它俩是同一块内存）
+    M(1, 1) = 99.0;
+    EXPECT_TRUE(raw[3] == 99.0, "18g 改 Map = 改原数组");
     }
 
     std::printf("\n");

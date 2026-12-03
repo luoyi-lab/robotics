@@ -15,4 +15,8 @@ Eigen::Matrix4d fast_inverse(const Eigen::Matrix4d& T);
 //   L1, L2         : 连杆长度
 // 约定：标准型 D-H，T = dh(theta1, 0, L1, 0) * dh(theta2, 0, L2, 0)
 Eigen::Matrix4d fk2link(double theta1, double theta2, double L1, double L2);
+// 两连杆平面臂雅可比：2x2，J = d(末端位置)/d(关节角)
+//   J = [[-L1·s1 - L2·s12,  -L2·s12],
+//        [ L1·c1 + L2·c12,   L2·c12]]
+Eigen::Matrix2d jacobian2link(double theta1, double theta2, double L1, double L2);
 } // namespace arm
