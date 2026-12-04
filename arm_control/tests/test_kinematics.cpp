@@ -18,6 +18,10 @@ static void EXPECT_TRUE(bool c, const char* what) {
     if (!c) { std::printf("[FAIL] %-42s\n", what); ++g_fail; }
     else    { std::printf("[ ok ] %-42s\n", what); }
 }
+// 2x2 行列式：ad - bc
+static double det2(const Eigen::Matrix2d& M) {
+    return M(0, 0) * M(1, 1) - M(0, 1) * M(1, 0);
+}
 // 数值雅可比：中心差分。和解析解是完全独立的实现，用来对账。
 static Eigen::Matrix2d numeric_jacobian(double t1, double t2,
                                         double L1, double L2, double h) {
@@ -221,6 +225,56 @@ int main() {
     // ③ 改 Map 就是改原数组（它俩是同一块内存）
     M(1, 1) = 99.0;
     EXPECT_TRUE(raw[3] == 99.0, "18g 改 Map = 改原数组");
+    }
+
+    // 19) det(J) = L1·L2·sin(θ2) —— 三组参数交叉验证
+    {
+    const Eigen::Matrix2d J = arm::jacobian2link(0.3, 0.7, 1.0, 1.0);
+    EXPECT_NEAR(det2(J), 1.0 * 1.0 * std::sin(0.7), 1e-12, "19a det=0.644218 (0.3,0.7,1,1)");
+    }
+    {
+    const Eigen::Matrix2d J = arm::jacobian2link(1.2, -0.5, 2.0, 0.5);
+    EXPECT_NEAR(det2(J), 2.0 * 0.5 * std::sin(-0.5), 1e-12, "19b det=-0.479426 (1.2,-0.5,2,0.5)");
+    }
+    {
+    const Eigen::Matrix2d J = arm::jacobian2link(0.5, 2.0, 1.5, 0.8);
+    EXPECT_NEAR(det2(J), 1.5 * 0.8 * std::sin(2.0), 1e-12, "19c det=1.091157 (0.5,2.0,1.5,0.8)");
+    }
+
+    // 20) 伸直奇异：θ2 = 0 时 det = 0，且两列共线
+    {
+    const Eigen::Matrix2d J = arm::jacobian2link(0.3, 0.0, 1.0, 1.0);
+    EXPECT_NEAR(det2(J), 0.0, 1e-15, "20a θ2=0 伸直 → det = 0");
+
+    const Eigen::Vector2d c0 = J.col(0);
+    const Eigen::Vector2d c1 = J.col(1);
+    EXPECT_NEAR((c1 - 0.5 * c0).norm(), 0.0, 1e-15,
+                "20b θ2=0 两列共线：col1 = L2/(L1+L2)·col0");
+    }
+
+    // 21) 折返奇异：θ2 = π 时 det = 0
+    {
+    const Eigen::Matrix2d J = arm::jacobian2link(0.3, M_PI, 1.0, 1.0);
+    EXPECT_NEAR(det2(J), 0.0, 1e-15, "21 θ2=π 折返 → det = 0");
+    }
+
+    // 22) θ2 → 0 时 J⁻¹ 放大倍数按 1/θ2 发散
+    {
+    const Eigen::Vector2d dx(0.001, 0.0);     // 末端只想动 1 mm
+
+    const double g1 = (arm::jacobian2link(0.3, 1e-1, 1.0, 1.0).inverse() * dx).norm() / dx.norm();
+    const double g2 = (arm::jacobian2link(0.3, 1e-3, 1.0, 1.0).inverse() * dx).norm() / dx.norm();
+    const double g3 = (arm::jacobian2link(0.3, 1e-5, 1.0, 1.0).inverse() * dx).norm() / dx.norm();
+
+    std::printf("     θ2=1e-1 → 放大 %10.1f 倍\n", g1);
+    std::printf("     θ2=1e-3 → 放大 %10.1f 倍\n", g2);
+    std::printf("     θ2=1e-5 → 放大 %10.1f 倍\n", g3);
+
+    EXPECT_NEAR(g1, 20.9,     1.0,    "22a θ2=1e-1 ≈ 20.9 倍");
+    EXPECT_NEAR(g2, 2135.8,   50.0,   "22b θ2=1e-3 ≈ 2136 倍");
+    EXPECT_NEAR(g3, 213619.3, 5000.0, "22c θ2=1e-5 ≈ 213619 倍");
+    EXPECT_TRUE(g2 > g1 * 50.0, "22d 缩小 100 倍 → 放大至少 50 倍");
+    EXPECT_TRUE(g3 > g2 * 50.0, "22e 再缩小 100 倍 → 再放大至少 50 倍");
     }
 
     std::printf("\n");
