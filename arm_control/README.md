@@ -202,6 +202,14 @@ Eigen::Matrix4d fast_inverse(const Eigen::Matrix4d& T);
 // 两连杆平面臂正运动学：返回末端 4x4 齐次变换
 // 等价于 dh(theta1, 0, L1, 0) * dh(theta2, 0, L2, 0)
 Eigen::Matrix4d fk2link(double theta1, double theta2, double L1, double L2);
+
+// 两连杆平面臂雅可比：2x2，J = d(末端位置)/d(关节角)
+//   J = [[-L1·s1 - L2·s12,  -L2·s12],
+//        [ L1·c1 + L2·c12,   L2·c12]]
+// 行列式 det(J) = L1 * L2 * sin(theta2)
+//   -> theta2 = 0 (伸直) 或 theta2 = ±pi (折返) 时 det = 0，即奇异位形：
+//      末端在"沿手臂方向"上一点都动不了，求 J^-1 会把关节角放大到无穷大
+Eigen::Matrix2d jacobian2link(double theta1, double theta2, double L1, double L2);
 }
 ```
 
@@ -215,3 +223,9 @@ Eigen::Matrix4d fk2link(double theta1, double theta2, double L1, double L2);
 - **`LowPassFilter` 的构造传 `(tau, dt)` 而不是 `alpha`**。`alpha = dt/(tau+dt)` 是内部实现；
   调用方脑子里想的是「我要一个 0.1 秒的滤波器」，不是「我要 0.0909」。
 - **`fast_inverse` 只对合法的齐次变换成立**（要求 `R` 是正交阵）。它比 `T.inverse()` 快一个数量级，误差也不累积。
+- **`jacobian2link` 返回 2×2 而不是 4×4**。末端速度只有 `(vx, vy)` 两个分量（平面臂），关节也是 2 个，
+  所以雅可比天然是 2×2。不要为了「和 `fk2link` 对齐」硬塞成 4×4 —— 那样多出来的两行恒为 0，
+  `det()` 恒为 0、`inverse()` 直接报错，整个奇异位形分析就没法做了。
+- **奇异位形的判定写在注释里，不在代码里挡**。`jacobian2link` 不检查 `theta2` 是否接近 0 或 ±pi，
+  照样返回 `J` —— 因为「能不能用」取决于调用方要对 `J` 做什么（求逆？做零空间投影？）。
+  库负责算对，调用方负责判断能不能逆。要用 `J^-1` 的人自己查 `det(J)`。
