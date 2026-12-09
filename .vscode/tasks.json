@@ -2,8 +2,56 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "CMake: 构建 arm_control",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "${workspaceFolder}/arm_control/build",
+                "-j"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/arm_control/build"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "arm_control 是 CMake 工程，必须走 cmake --build，不能用单文件 g++"
+        },
+        {
+            "label": "CMake: 跑全部测试",
+            "type": "shell",
+            "command": "ctest",
+            "args": [
+                "--output-on-failure"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/arm_control/build"
+            },
+            "problemMatcher": [],
+            "group": "test",
+            "detail": "等价于 cd arm_control/build && ctest --output-on-failure"
+        },
+        {
+            "label": "CMake: 配置（改了 CMakeLists.txt 或新增文件才需要）",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                ".."
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/arm_control/build"
+            },
+            "problemMatcher": [],
+            "detail": "新增源文件 / 测试后跑一次"
+        },
+        {
+            "label": "g++ 单文件（仅限不依赖 arm_control 库的文件）",
             "type": "cppbuild",
-            "label": "C/C++: g++ 编译（含 Eigen）",
             "command": "/usr/bin/g++",
             "args": [
                 "-fdiagnostics-color=always",
@@ -12,6 +60,7 @@
                 "-Wall",
                 "-Wextra",
                 "-I/usr/include/eigen3",
+                "-I${workspaceFolder}/arm_control/include",
                 "${file}",
                 "-o",
                 "${fileDirname}/${fileBasenameNoExtension}"
@@ -22,11 +71,8 @@
             "problemMatcher": [
                 "$gcc"
             ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
-            "detail": "g++ + Eigen，C++17，开启 -Wall -Wextra"
+            "group": "build",
+            "detail": "⚠️ 只编译单个文件、不链接库。凡是 #include \"arm/*.hpp\" 的文件（含 tests/）都会链接失败，必须用上面的 CMake 任务"
         }
     ]
 }

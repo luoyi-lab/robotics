@@ -17,6 +17,7 @@ add_library(arm_control STATIC
     src/pid.cpp
     src/lowpass.cpp
     src/kinematics.cpp
+    src/ik.cpp
 )
 
 target_include_directories(arm_control PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -57,6 +58,12 @@ set_target_properties(test_kinematics PROPERTIES
 )
 # 注册到 CTest
 add_test(NAME test_kinematics COMMAND test_kinematics)
+add_executable(test_ik tests/test_ik.cpp)
+target_link_libraries(test_ik PRIVATE arm_control)
+set_target_properties(test_ik PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+)
+add_test(NAME test_ik COMMAND test_ik)
 
 # 新增的 demo 程序
 add_executable(eigen_demo apps/eigen_demo.cpp)
