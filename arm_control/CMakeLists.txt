@@ -65,6 +65,15 @@ set_target_properties(test_ik PROPERTIES
 )
 add_test(NAME test_ik COMMAND test_ik)
 
+
+# Day 4：lambda 扫描（收敛率 / 迭代次数 / 窄洞）
+add_executable(test_ik_lambda tests/test_ik_lambda.cpp)
+target_link_libraries(test_ik_lambda PRIVATE arm_control)
+set_target_properties(test_ik_lambda PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+)
+add_test(NAME test_ik_lambda COMMAND test_ik_lambda)
+
 # 新增的 demo 程序
 add_executable(eigen_demo apps/eigen_demo.cpp)
 target_link_libraries(eigen_demo PRIVATE arm_control)
