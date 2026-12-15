@@ -5,7 +5,9 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/arm_control/include",
-                "/usr/include/eigen3"
+                "/usr/include/eigen3",
+                "/home/ly200/.local/include/osqp",
+                "/home/ly200/.local/include"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/g++",
