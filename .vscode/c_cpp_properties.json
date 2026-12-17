@@ -7,7 +7,9 @@
                 "${workspaceFolder}/arm_control/include",
                 "/usr/include/eigen3",
                 "/home/ly200/.local/include/osqp",
-                "/home/ly200/.local/include"
+                "/home/ly200/.local/include",
+                "/home/ly200/pybullet-env/lib/python3.11/site-packages/pybind11/include",
+                "/home/ly200/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/include/python3.11"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/g++",

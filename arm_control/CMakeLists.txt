@@ -18,6 +18,7 @@ add_library(arm_control STATIC
     src/lowpass.cpp
     src/kinematics.cpp
     src/ik.cpp
+    src/wbc.cpp
 )
 
 target_include_directories(arm_control PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -80,3 +81,29 @@ target_link_libraries(eigen_demo PRIVATE arm_control)
 set_target_properties(eigen_demo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps
 )
+
+# ---------- 4. WBC（OSQP 装在 ~/.local，不是 /usr/local）----------
+list(APPEND CMAKE_PREFIX_PATH "$ENV{HOME}/.local")
+find_package(osqp REQUIRED)
+target_link_libraries(arm_control PUBLIC Eigen3::Eigen osqp::osqp)
+
+add_executable(test_wbc tests/test_wbc.cpp)
+target_link_libraries(test_wbc PRIVATE arm_control)
+set_target_properties(test_wbc PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests
+)
+add_test(NAME test_wbc COMMAND test_wbc)
+
+# ---------- 5. pybind11（用 uv 装在 venv 里）----------
+# 问 venv 的 python：pybind11 的 cmake 配置在哪
+execute_process(COMMAND $ENV{HOME}/pybullet-env/bin/python -m pybind11 --cmakedir
+                OUTPUT_VARIABLE PYBIND11_CMAKE_DIR
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+list(APPEND CMAKE_PREFIX_PATH "${PYBIND11_CMAKE_DIR}")
+
+# 必须让 pybind11 用 venv 的 python 3.11，否则它会找到 /usr/bin/python3 (3.14)
+set(PYBIND11_FINDPYTHON ON)
+set(Python_EXECUTABLE $ENV{HOME}/pybullet-env/bin/python)
+find_package(pybind11 REQUIRED)
+pybind11_add_module(arm_wbc python_bindings.cpp)
+target_link_libraries(arm_wbc PRIVATE arm_control)
