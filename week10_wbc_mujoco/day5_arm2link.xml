@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!--
+  W10 Day 5 · arm2link.urdf 的手写 MJCF 版本
+  对应 week09_constraint_ik/arm2link.urdf
+
+  和 URDF 的对照：
+    <link>   → <body>            （MJCF 的 body 天然是树，父子关系由嵌套表示）
+    <joint>  → 写在 <body> 里     （URDF 的 joint 写在 link 外面）
+    <visual>/<collision> → <geom> （MJCF 用同一个 geom 管外观 + 碰撞）
+    <origin> → pos + quat/euler
+    —        → <site>（URDF 没有）—— 用一个 site 标出末端位置，方便读 FK
+    —        → <compiler> / <option>（URDF 没有）
+
+  注意：
+    · geom 的 size 是【半长】：box 0.5 0.03 0.03 == URDF 的 size 1.0 0.06 0.06
+    · MuJoCo 默认重力 (-z)，这里设成 y 方向 —— 和 W9 PyBullet 的 setGravity(0,-9.81,0) 一致
+    · 没有 <joint> 的 body 默认固定在 world（base_link 就是）
+-->
+<mujoco model="arm2link">
+
+  <compiler angle="radian"/>   <!-- 确认为弧度制 -->
+
+  <!-- 时间步 0.005 和 W9 的 PyBullet 一致；重力沿 -y -->
+  <option timestep="0.005" gravity="0 -9.81 0"/> <!-- MuJoCo 默认重力是 (0,0,-9.81)（沿 -z），必须显式改掉 -->
+
+  <worldbody> <!-- 场景物体必须放在 <worldbody> 里。它是全局世界坐标系原点-->
+
+    <!-- ========== 基座（固定：没有 joint） ========== -->
+    <body name="base_link"> <!--MJCF 规定没有 joint 的 body 默认固定在世界坐标系（welded to world），所以基座不动-->
+      <!-- URDF: cylinder length=0.06 radius=0.08 → MJCF size = (radius, halfheight) -->
+      <geom name="base_geom" type="cylinder" size="0.08 0.03" 
+            rgba="0.3 0.3 0.3 1"/>  <!--定义外观/碰撞几何体-->
+      <inertial pos="0 0 0" mass="5.0" diaginertia="0.02 0.02 0.02"/>  <!--定义质量和惯性-->
+
+      <!-- ========== 连杆 1（L1 = 1.0） ========== -->
+      <body name="link1" pos="0 0 0">   <!--确定父body 以及 原点位置 -->
+        <joint name="joint1" type="hinge" axis="0 0 1"  
+               range="-3.1416 3.1416"/>   <!--定义名字joint1 类型是hinge旋转关节 绕axis Z轴转-->
+
+        <!-- box 的 size 是半长：0.5 0.03 0.03 ←→ URDF 1.0 0.06 0.06 -->
+        <geom name="link1_geom" type="box" size="0.5 0.03 0.03"
+              pos="0.5 0 0" rgba="0.2 0.5 0.9 1"/>
+        <inertial pos="0.5 0 0" mass="1.0" diaginertia="0.01 0.084 0.084"/>  <!--定义质心位置 质量大小 惯性大小-->
+
+        <!-- ========== 连杆 2（L2 = 1.0） ========== -->
+        <body name="link2" pos="1 0 0">
+          <joint name="joint2" type="hinge" axis="0 0 1"
+                 range="-3.1416 3.1416"/>
+
+          <geom name="link2_geom" type="box" size="0.5 0.03 0.03"
+                pos="0.5 0 0" rgba="0.9 0.3 0.2 1"/>
+          <inertial pos="0.5 0 0" mass="1.0" diaginertia="0.01 0.084 0.084"/>
+
+          <!-- 末端点：URDF 里没有，MJCF 用 site 标出来给 FK 读 -->
+          <site name="ee" pos="1 0 0" size="0.02" rgba="0.1 0.75 0.3 1"/> <!--<site>：MuJoCo 特有的标记点，不参与碰撞/质量，只是坐标系里的一个点，方便读取位置-->
+        </body>
+      </body>
+
+    </body>
+  </worldbody>
+
+</mujoco>
+
+<!--
+逐层闭合 body/worldbody/mujoco。嵌套层级构成运动学树：
+worldbody → base_link → link1 → link2 (含末端点 ee site)
+-->
