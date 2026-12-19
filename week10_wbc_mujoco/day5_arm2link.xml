@@ -59,6 +59,18 @@
     </body>
   </worldbody>
 
+  <!-- ⚠️ MuJoCo 不会自动过滤父子 body 的接触（PyBullet 会）—— 我们的 box 从原点出发，
+       扎在 base 的圆柱里 → 4 个接触点、穿透 0.06 → qacc 全错。显式排除。 -->
+  <contact>
+    <exclude body1="base_link" body2="link1"/>
+    <exclude body1="link1" body2="link2"/>
+  </contact>
+
+  <actuator>
+    <motor name="motor1" joint="joint1" ctrllimited="true" ctrlrange="-50 50"/>
+    <motor name="motor2" joint="joint2" ctrllimited="true" ctrlrange="-50 50"/>
+  </actuator>
+
 </mujoco>
 
 <!--
