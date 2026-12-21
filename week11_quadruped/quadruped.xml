@@ -1,0 +1,104 @@
+<?xml version="1.0"?>
+<mujoco model="quadruped"> <!-- model命名 -->
+
+  <!-- 角度用弧度；时间步 0.002；默认 gravity=(0,0,-9.81) 不用改 -->
+  <compiler angle="radian"/>
+  <option timestep="0.002"/>
+ 
+  <worldbody>
+    <!-- 地面：z=0，法线 +z，MuJoCo 默认 z 朝上 -->
+    <geom name="floor" type="plane" size="0 0 0.1" rgba="0.7 0.7 0.7 1"/>
+
+    <!-- 躯干：自由体，初始高度 0.42，四脚刚好贴 z=0 -->
+    <body name="trunk" pos="0 0 0.42">   <!-- 躯干body：自由体，初始位置在世界坐标系(0 0 0.42)，四脚刚好贴 z=0 -->
+      <freejoint/> <!-- 给躯干一个6自由度自由关节 使它可以在空间中平移旋转 -->
+      <geom name="trunk_geom" type="box" size="0.20 0.10 0.04"  
+            rgba="0.3 0.4 0.7 1"/>   <!--注意box 的 size 是半长-->
+      <inertial pos="0 0 0" mass="5.0" diaginertia="0.02 0.07 0.08"/>  <!-- 主惯性矩Ix = 0.02 Iy = 0.07 Iz = 0.08-->
+
+      <!-- ========== 左前 FL ========== -->
+      <body name="FL_thigh" pos="0.15 0.125 0">  <!--pos="0.15 0.125 0" 代表FL相对于trunk的偏移 -->
+        <joint name="FL_hip" type="hinge" axis="0 1 0" range="-1.2 1.2"/>
+        <geom name="FL_thigh_geom" type="capsule"
+              fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.5"
+              rgba="0.8 0.3 0.3 1"/>     <!--<body> 是“刚体/连杆”本身，<geom> 是挂在这个刚体上的“形状（外观+碰撞体）-->
+        <body name="FL_shin" pos="0 0 -0.2">
+          <joint name="FL_knee" type="hinge" axis="0 1 0" range="-2 2"/>
+          <geom name="FL_shin_geom" type="capsule"
+                fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.25"
+                rgba="0.9 0.6 0.2 1"/>
+          <site name="FL_foot" pos="0 0 -0.2" size="0.02" rgba="0.1 0.8 0.2 1"/>  <!-- 足部目前只当作一个坐标 -->
+        </body>
+      </body>
+
+      <!-- ========== 右前 FR ========== -->
+      <body name="FR_thigh" pos="0.15 -0.125 0">
+        <joint name="FR_hip" type="hinge" axis="0 1 0" range="-1.2 1.2"/>
+        <geom name="FR_thigh_geom" type="capsule"
+              fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.5"
+              rgba="0.8 0.3 0.3 1"/>
+        <body name="FR_shin" pos="0 0 -0.2">
+          <joint name="FR_knee" type="hinge" axis="0 1 0" range="-2 2"/>
+          <geom name="FR_shin_geom" type="capsule"
+                fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.25"
+                rgba="0.9 0.6 0.2 1"/>
+          <site name="FR_foot" pos="0 0 -0.2" size="0.02" rgba="0.1 0.8 0.2 1"/>
+        </body>
+      </body>
+
+      <!-- ========== 左后 RL ========== -->
+      <body name="RL_thigh" pos="-0.15 0.125 0">
+        <joint name="RL_hip" type="hinge" axis="0 1 0" range="-1.2 1.2"/>
+        <geom name="RL_thigh_geom" type="capsule"
+              fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.5"
+              rgba="0.8 0.3 0.3 1"/>
+        <body name="RL_shin" pos="0 0 -0.2">
+          <joint name="RL_knee" type="hinge" axis="0 1 0" range="-2 2"/>
+          <geom name="RL_shin_geom" type="capsule"
+                fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.25"
+                rgba="0.9 0.6 0.2 1"/>
+          <site name="RL_foot" pos="0 0 -0.2" size="0.02" rgba="0.1 0.8 0.2 1"/>
+        </body>
+      </body>
+
+      <!-- ========== 右后 RR ========== -->
+      <body name="RR_thigh" pos="-0.15 -0.125 0">
+        <joint name="RR_hip" type="hinge" axis="0 1 0" range="-1.2 1.2"/>
+        <geom name="RR_thigh_geom" type="capsule"
+              fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.5"
+              rgba="0.8 0.3 0.3 1"/>
+        <body name="RR_shin" pos="0 0 -0.2">
+          <joint name="RR_knee" type="hinge" axis="0 1 0" range="-2 2"/>
+          <geom name="RR_shin_geom" type="capsule"
+                fromto="0 0 0 0 0 -0.2" size="0.02" mass="0.25"
+                rgba="0.9 0.6 0.2 1"/>
+          <site name="RR_foot" pos="0 0 -0.2" size="0.02" rgba="0.1 0.8 0.2 1"/>
+        </body>
+      </body>
+
+    </body>
+  </worldbody>
+
+  <!-- 8 个电机：每个 hinge 一个，力矩限幅 ±20 -->
+  <actuator>
+    <motor name="FL_hip_motor"   joint="FL_hip"   ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="FL_knee_motor"  joint="FL_knee"  ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="FR_hip_motor"   joint="FR_hip"   ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="FR_knee_motor"  joint="FR_knee"  ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="RL_hip_motor"   joint="RL_hip"   ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="RL_knee_motor"  joint="RL_knee"  ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="RR_hip_motor"   joint="RR_hip"   ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="RR_knee_motor"  joint="RR_knee"  ctrllimited="true" ctrlrange="-20 20"/>
+  </actuator>
+
+  <!-- 保险：thigh 与 shin 在膝关节处几何重叠（两段 capsule 的球端重合）。
+       实测 MuJoCo 4.2 默认 filterparent 已经滤掉有 joint 相连的父子接触
+       （删掉这个 <contact> 块 ncon 仍是 4；把 filterparent 关掉才变 12）。留着无害。 -->
+  <contact>
+    <exclude body1="FL_thigh" body2="FL_shin"/>
+    <exclude body1="FR_thigh" body2="FR_shin"/>
+    <exclude body1="RL_thigh" body2="RL_shin"/>
+    <exclude body1="RR_thigh" body2="RR_shin"/>
+  </contact>
+
+</mujoco>
