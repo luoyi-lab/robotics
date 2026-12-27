@@ -526,7 +526,7 @@
 > W12 只做「定稿（补上项目 B）+ 集中投」。
 
 ### W12 · 12/28–01/03 「ROS 2 + 简历定稿 + 集中投递」
-- [ ] ROS 2 装好（⚠️ Ubuntu 26.04 要另想办法，Jazzy 只支持 24.04）
+- [ ] ROS 2 装好（✅ 2026-12-27 核实：ROS 2 **Lyrical Luth** 支持 Ubuntu 26.04 → `apt install ros-lyrical-desktop`）
 - [ ] 节点 / 话题 / 服务 / launch，写一个 publisher + subscriber
 - [ ] C++ 节点（rclcpp）：PID 控制循环 / 轨迹插补 —— 热路径用 C++
 - [ ] Python 节点：MPC 高层规划 / 仿真交互 —— 原型用 Python
